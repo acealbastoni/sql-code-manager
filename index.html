@@ -604,57 +604,88 @@
     <script>
         // Database simulation using LocalStorage
       
-                const DB = {
-            // Your Google Apps Script Web App URL
-            apiUrl: 'https://script.google.com/macros/s/AKfycbykEDwS_tYFRnJ4Ui8YRzUnTpdrRnxhrR_58y12bq5qHG2aiEiGsUDil4xoT_hqHg70/exec',
+        const DB = {
+    apiUrl: 'https://script.google.com/macros/s/AKfycbykEDwS_tYFRnJ4Ui8YRzUnTpdrRnxhrR_58y12bq5qHG2aiEiGsUDil4xoT_hqHg70/exec',
+    
+    async getAll() {
+        try {
+            const response = await fetch(this.apiUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ action: 'list' })
+            });
             
-            async getAll() {
-                const response = await fetch(this.apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'list' })
-                });
-                return await response.json();
-            },
+            // Since no-cors mode doesn't allow reading response,
+            // we'll use a different approach - redirect to GET
+            const getData = await fetch(`${this.apiUrl}?action=list&_=${Date.now()}`, {
+                method: 'GET',
+                redirect: 'follow'
+            });
             
-            async add(code) {
-                const response = await fetch(this.apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        action: 'save',
-                        ...code
-                    })
-                });
-                return await response.json();
-            },
+            return await getData.json();
+        } catch (error) {
+            console.error('Error getting all codes:', error);
+            return [];
+        }
+    },
+    
+    async add(code) {
+        try {
+            // Send data
+            await fetch(this.apiUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ 
+                    action: 'save',
+                    ...code
+                })
+            });
             
-            async delete(id) {
-                const response = await fetch(this.apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        action: 'delete',
-                        id: id
-                    })
-                });
-                return await response.json();
-            },
+            // Give it time to save
+            await new Promise(resolve => setTimeout(resolve, 1000));
             
-            async get(id) {
-                const response = await fetch(this.apiUrl, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ 
-                        action: 'get',
-                        id: id
-                    })
-                });
-                return await response.json();
-            }
-        };
-
-
+            return { success: true, filename: code.id + '.sql' };
+        } catch (error) {
+            console.error('Error adding code:', error);
+            throw error;
+        }
+    },
+    
+    async delete(id) {
+        try {
+            await fetch(this.apiUrl, {
+                method: 'POST',
+                mode: 'no-cors',
+                headers: { 'Content-Type': 'text/plain' },
+                body: JSON.stringify({ 
+                    action: 'delete',
+                    id: id
+                })
+            });
+            
+            await new Promise(resolve => setTimeout(resolve, 500));
+            return { success: true };
+        } catch (error) {
+            console.error('Error deleting code:', error);
+            throw error;
+        }
+    },
+    
+    async get(id) {
+        try {
+            const response = await fetch(`${this.apiUrl}?action=get&id=${id}&_=${Date.now()}`, {
+                method: 'GET',
+                redirect: 'follow'
+            });
+            return await response.json();
+        } catch (error) {
+            console.error('Error getting code:', error);
+            return null;
+        }
+    }
+};
 
 
 
